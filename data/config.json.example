@@ -1,0 +1,9 @@
+{
+  "wifi_ssid": "YourSSID",
+  "wifi_password": "YourWifiPassword",
+  "mqtt_host": "homeassistant.local",
+  "mqtt_port": 1883,
+  "mqtt_user": "mqtt_user",
+  "mqtt_password": "mqtt_password",
+  "device_hostname": "purespa"
+}

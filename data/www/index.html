@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PureSpa</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PureSpa</h1>
+      <span id="conn" class="badge offline">offline</span>
+    </header>
+
+    <section class="temps">
+      <div class="temp">
+        <span class="label">Water</span>
+        <span id="water_temp" class="value">--</span><span class="unit">&deg;C</span>
+      </div>
+      <div class="temp">
+        <span class="label">Target</span>
+        <span id="target_temp" class="value">--</span><span class="unit">&deg;C</span>
+        <div class="temp-buttons">
+          <button data-action="temp_down">&minus;</button>
+          <button data-action="temp_up">&plus;</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="switches">
+      <label><input type="checkbox" id="sw_power">  Power</label>
+      <label><input type="checkbox" id="sw_filter"> Filter pump</label>
+      <label><input type="checkbox" id="sw_heater"> Heater</label>
+      <label><input type="checkbox" id="sw_bubble"> Bubble</label>
+    </section>
+
+    <section class="status">
+      <div>Heating: <span id="heating">--</span></div>
+      <div>Error:   <span id="error">--</span></div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

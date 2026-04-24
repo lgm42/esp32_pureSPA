@@ -1,0 +1,18 @@
+.pio/
+.pioenvs/
+.piolibdeps/
+.vscode/
+.clang_complete
+.gcc-flags.json
+.DS_Store
+
+# Local credentials / generated configs — never commit
+data/config.json
+include/secrets.h
+platformio_override.ini
+
+# Build artefacts
+*.bin
+*.elf
+*.hex
+*.map

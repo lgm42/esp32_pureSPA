@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -sL -o /tmp/rb_ctrl.h  https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/components/purespa/purespa_ctrl.h)",
+      "Bash(curl -sL -o /tmp/rb_ctrl.cpp https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/components/purespa/purespa_ctrl.cpp)",
+      "Bash(curl -sL -o /tmp/rb_purespa.h https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/components/purespa/purespa.h)",
+      "Bash(curl -sL -o /tmp/rb_purespa.cpp https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/components/purespa/purespa.cpp)",
+      "Bash(curl -sL -o /tmp/rb_pio.h https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/components/purespa/sbh20.pio.h)",
+      "Bash(curl -sL https://raw.githubusercontent.com/RealByron/PicoW-Intex-PureSpa/master/README.md)"
+    ]
+  }
+}
