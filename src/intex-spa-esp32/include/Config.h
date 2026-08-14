@@ -94,11 +94,16 @@
 #define SPA_CMD_MAX_TRIES       4      // avant abandon + log d'erreur
 #define SPA_TEMP_MAX_STEPS      30     // garde-fou convergence consigne
 
-// Fenêtre pendant laquelle l'afficheur montre la CONSIGNE et non la
-// température de l'eau : ouverte par un appui +/-, entretenue par le
-// clignotement de l'afficheur.
-#define SPA_SETPOINT_WINDOW_MS  5000
-#define SPA_BLINK_HOLD_MS       1500
+// Fenêtre de lecture de la CONSIGNE après un appui +/-.
+//   - avant SETTLE : l'afficheur peut encore montrer la température de
+//     l'eau, on ignore.
+//   - après WINDOW : l'afficheur est revenu à la température de l'eau,
+//     la lecture a échoué.
+// NE PAS se fier au clignotement de l'afficheur : une seule trame digit
+// blanche parasite suffisait à faire passer la température de l'eau pour
+// une consigne (bug constaté).
+#define SPA_SETPOINT_SETTLE_MS   400
+#define SPA_SETPOINT_WINDOW_MS  2500
 
 // ============================================================
 //  CONSTANTES PROTOCOLE — espace CANONIQUE (= trame inversée)

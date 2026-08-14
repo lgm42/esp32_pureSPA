@@ -74,16 +74,25 @@ private:
     void supervise();
     bool applyTarget(Target& t, bool actual, uint16_t scanWord, const char* name);
     void stepTemp();
-    void markCommandSent(bool isTempStep);
+    void markCommandSent();
 
     uint32_t _lastCmdMs  = 0;
     int      _targetTemp = -1;
     uint8_t  _tempTries  = 0;
 
-    // Fenêtre "l'afficheur montre la consigne" (cf. Config.h)
-    uint32_t _setpointUntilMs = 0;
-    uint32_t _lastBlankMs     = 0;
-    bool     inSetpointMode() const;
+    // ── Lecture de la consigne ───────────────────────────────────────
+    // Valeur brute actuellement affichée, avant tout arbitrage
+    // consigne / température de l'eau.
+    int  _dispValue = -1;
+
+    // Un appui +/- est en cours et on attend d'en lire le résultat.
+    // Règle d'acceptation : la valeur lue doit DIFFÉRER de celle
+    // affichée à l'instant de l'appui. Un appui change forcément la
+    // consigne ; une valeur inchangée prouve qu'on lit encore la
+    // température de l'eau.
+    bool     _awaitSetpoint   = false;
+    uint32_t _pressMs         = 0;
+    int      _dispBeforePress = -1;
 
     static volatile uint16_t _shiftReg;
     static volatile uint8_t  _bitCount;

@@ -264,51 +264,45 @@ void SpaProtocol::applyDigitFrame(uint16_t f) {
     else                           pos = 3;
 
     char c = seg7ToChar(extractSegs(f));
-    if (c == ' ') {
-        // Digit éteint. En marche normale l'afficheur est allumé en
-        // permanence (vérifié : 0 trame blanche sur une capture propre),
-        // donc un blanc = l'afficheur CLIGNOTE, ce qui signale le mode
-        // réglage de consigne. On ne touche pas à _disp.
-        _lastBlankMs = millis();
-        return;
-    }
+    if (c == ' ') return;   // digit éteint : ne rien conclure, ne rien écraser
     _disp[pos] = c;
 
-    if (_disp[0] >= '0' && _disp[0] <= '9' &&
-        _disp[1] >= '0' && _disp[1] <= '9' &&
-        _disp[2] >= '0' && _disp[2] <= '9') {
-        int value = (_disp[0] - '0') * 100 +
-                    (_disp[1] - '0') * 10  +
-                    (_disp[2] - '0');
-        // Même afficheur, deux significations : consigne pendant le
-        // réglage, température de l'eau le reste du temps.
-        if (inSetpointMode()) {
-            _state.tempSet      = value;
-            _state.tempSetValid = true;
-        } else {
-            _state.tempActual = value;
-            _state.valid      = true;
-        }
-    }
-}
+    if (!(_disp[0] >= '0' && _disp[0] <= '9' &&
+          _disp[1] >= '0' && _disp[1] <= '9' &&
+          _disp[2] >= '0' && _disp[2] <= '9')) return;
 
-bool SpaProtocol::inSetpointMode() const {
-    uint32_t now = millis();
-    if ((int32_t)(_setpointUntilMs - now) > 0) return true;          // appui +/- récent
-    if (_lastBlankMs && (now - _lastBlankMs) < SPA_BLINK_HOLD_MS) return true; // clignotement
-    return false;
+    _dispValue = (_disp[0] - '0') * 100 +
+                 (_disp[1] - '0') * 10  +
+                 (_disp[2] - '0');
+
+    // Hors séquence de réglage : l'afficheur montre la température de l'eau.
+    if (!_awaitSetpoint) {
+        _state.tempActual = _dispValue;
+        _state.valid      = true;
+        return;
+    }
+
+    // Séquence de réglage en cours : l'afficheur bascule sur la consigne,
+    // mais pas instantanément et pas indéfiniment.
+    uint32_t age = millis() - _pressMs;
+    if (age < SPA_SETPOINT_SETTLE_MS) return;   // peut encore montrer l'eau
+    if (age > SPA_SETPOINT_WINDOW_MS) return;   // déjà revenu à l'eau (stepTemp tranchera)
+
+    // Une valeur identique à celle d'avant l'appui n'est pas une consigne :
+    // un appui l'aurait forcément fait bouger.
+    if (_dispValue == _dispBeforePress) return;
+
+    _state.tempSet      = _dispValue;
+    _state.tempSetValid = true;
+    _awaitSetpoint      = false;
 }
 
 // ── Simulation bouton ─────────────────────────────────────────────────────────
 //  On attend que la mainboard envoie le mot de scan correspondant au bouton,
 //  puis on tire DATA bas pendant SPA_BTN_PULSE_US µs.
 //  On répète jusqu'à confirmation (max SPA_BTN_REPEAT_MAX cycles).
-void SpaProtocol::markCommandSent(bool isTempStep) {
+void SpaProtocol::markCommandSent() {
     _lastCmdMs = millis();
-    if (isTempStep) {
-        // Un appui +/- fait basculer l'afficheur sur la consigne
-        _setpointUntilMs = _lastCmdMs + SPA_SETPOINT_WINDOW_MS;
-    }
 }
 
 // ── Superviseur : rapproche l'état lu de l'état voulu ─────────────────────────
@@ -326,7 +320,9 @@ void SpaProtocol::supervise() {
     }
 
     // Ici toutes les bascules sont satisfaites : reste la consigne.
-    if (since >= SPA_TEMP_STEP_MS) stepTemp();
+    // stepTemp() gère son propre rythme ET le délai d'attente de lecture,
+    // il doit donc être appelé à chaque tour.
+    stepTemp();
 }
 
 // Retourne true si un appui vient d'être armé (→ on rend la main).
@@ -354,7 +350,7 @@ bool SpaProtocol::applyTarget(Target& t, bool actual, uint16_t scanWord,
 
     t.tries++;
     armButton(scanWord);
-    markCommandSent(false);
+    markCommandSent();
     LOG_PRINTF("[SPA] %s: appui %u/%d (lu=%s, vise=%s)\n",
                name, t.tries, SPA_CMD_MAX_TRIES,
                actual ? "ON" : "OFF", t.want == WANT_ON ? "ON" : "OFF");
@@ -369,24 +365,27 @@ bool SpaProtocol::applyTarget(Target& t, bool actual, uint16_t scanWord,
 void SpaProtocol::stepTemp() {
     if (_targetTemp < 0) return;
 
+    // 1) Un appui est en vol : on attend sa lecture, sans réappuyer.
+    //    Réappuyer à l'aveugle ferait dériver la consigne bien au-delà
+    //    de la cible (constaté : 4 appuis "-" sur une lecture figée).
+    if (_awaitSetpoint) {
+        if (millis() - _pressMs <= SPA_SETPOINT_WINDOW_MS) return;
+        _awaitSetpoint = false;
+        LOG_PRINTF("[SPA] consigne illisible apres appui (affichage fige sur %d C)\n",
+                   _dispValue);
+        // On retombe dans le cas général : l'essai est décompté plus bas.
+    }
+
     if (_tempTries >= SPA_TEMP_MAX_STEPS) {
-        LOG_PRINTF("[SPA] ERREUR: consigne %d C non atteinte (lue=%d) - abandon\n",
-                   _targetTemp, _state.tempSet);
+        LOG_PRINTF("[SPA] ERREUR: consigne %d C non atteinte (lue=%s%d) - abandon\n",
+                   _targetTemp, _state.tempSetValid ? "" : "?", _state.tempSet);
         snprintf(_state.error, sizeof(_state.error), "setpoint timeout");
         _targetTemp = -1;
         _tempTries  = 0;
         return;
     }
 
-    if (!_state.tempSetValid) {
-        _tempTries++;
-        armButton(SPA_BTN_WORD_TEMP_UP);   // révèle la consigne
-        markCommandSent(true);
-        LOG_PRINTLN("[SPA] consigne inconnue - appui pour l'afficher");
-        return;
-    }
-
-    if (_state.tempSet == _targetTemp) {
+    if (_state.tempSetValid && _state.tempSet == _targetTemp) {
         LOG_PRINTF("[SPA] consigne %d C atteinte (%u appuis)\n",
                    _targetTemp, _tempTries);
         _targetTemp = -1;
@@ -394,12 +393,27 @@ void SpaProtocol::stepTemp() {
         return;
     }
 
-    bool up = _state.tempSet < _targetTemp;
+    if (millis() - _lastCmdMs < SPA_TEMP_STEP_MS) return;
+
+    // 2) Nouvel appui. Tant que la consigne n'a jamais été lue, on monte
+    //    d'un cran pour la faire apparaître ; l'écart introduit est
+    //    rattrapé par la convergence.
+    bool up = !_state.tempSetValid || (_state.tempSet < _targetTemp);
+
+    _dispBeforePress = _dispValue;   // référence : tout sauf ça sera la consigne
+    _awaitSetpoint   = true;
+    _pressMs         = millis();
     _tempTries++;
     armButton(up ? SPA_BTN_WORD_TEMP_UP : SPA_BTN_WORD_TEMP_DOWN);
-    markCommandSent(true);
-    LOG_PRINTF("[SPA] consigne %d -> %d C (%s)\n",
-               _state.tempSet, _targetTemp, up ? "+" : "-");
+    markCommandSent();
+
+    if (_state.tempSetValid) {
+        LOG_PRINTF("[SPA] consigne %d -> %d C (%s, essai %u)\n",
+                   _state.tempSet, _targetTemp, up ? "+" : "-", _tempTries);
+    } else {
+        LOG_PRINTF("[SPA] consigne inconnue - appui pour l'afficher (affiche %d C)\n",
+                   _dispValue);
+    }
 }
 
 // ── loop() ────────────────────────────────────────────────────────────────────
@@ -506,7 +520,8 @@ void SpaProtocol::cmdBubble(bool on) { setTarget(_tBubble.want, _tBubble.tries, 
 void SpaProtocol::cmdSetTemp(int target) {
     if (target < SPA_TEMP_MIN) target = SPA_TEMP_MIN;
     if (target > SPA_TEMP_MAX) target = SPA_TEMP_MAX;
-    _targetTemp = target;
-    _tempTries  = 0;
+    _targetTemp    = target;
+    _tempTries     = 0;
+    _awaitSetpoint = false;
     _state.error[0] = '\0';
 }
