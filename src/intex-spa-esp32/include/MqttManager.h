@@ -24,6 +24,16 @@ private:
     void subscribe();
     static void onMessage(char* topic, byte* payload, unsigned int length);
 
+    // Auto-découverte HA : publie la config de chaque entité, avec le
+    // même bloc "device" partout pour que HA les regroupe en un seul
+    // équipement. Republiée à chaque connexion (retenue côté broker),
+    // ce qui la restaure après un redémarrage de HA.
+    void publishDiscovery();
+    void publishEntity(const char* component, const char* objectId,
+                       const char* specificJson);
+
+    char _devId[13] = {0};   // suffixe unique dérivé de la MAC
+
     WiFiClient   _wifiClient;
     PubSubClient _mqtt{_wifiClient};
     uint32_t     _lastReconnect = 0;

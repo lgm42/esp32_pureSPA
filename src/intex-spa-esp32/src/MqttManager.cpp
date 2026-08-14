@@ -12,7 +12,14 @@ void MqttManager::begin() {
     const MqttConfig& m = ConfigStore::instance().mqtt();
     _mqtt.setServer(m.server, m.port);
     _mqtt.setKeepAlive(30);
+    _mqtt.setBufferSize(MQTT_BUFFER_SIZE);   // cf. Config.h : 256 o par défaut
     _mqtt.setCallback(onMessage);
+
+    // Identifiant stable de l'équipement, dérivé de la MAC
+    uint64_t mac = ESP.getEfuseMac();
+    snprintf(_devId, sizeof(_devId), "%04X%08X",
+             (uint16_t)(mac >> 32), (uint32_t)mac);
+
     connect();
 }
 
@@ -42,6 +49,7 @@ void MqttManager::connect() {
         LOG_PRINTLN("OK");
         _mqtt.publish(MQTT_PUB_WIFI_STATE, "online", true);
         subscribe();
+        publishDiscovery();
 
         // Publication état complet au démarrage
         publishState(SpaProtocol::instance().getState());
@@ -58,6 +66,89 @@ void MqttManager::subscribe() {
     _mqtt.subscribe(MQTT_SUB_CMD_TEMP);
 }
 
+// ── Auto-découverte Home Assistant ───────────────────────────────────
+// Chaque entité porte le MÊME bloc "dev" : c'est ce qui fait que HA les
+// regroupe en un seul équipement au lieu d'entités éparpillées.
+void MqttManager::publishEntity(const char* component, const char* objectId,
+                                const char* specificJson) {
+    char topic[128];
+    snprintf(topic, sizeof(topic), "%s/%s/%s/%s/config",
+             HA_DISCOVERY_PREFIX, component, _devId, objectId);
+
+    char payload[768];
+    int n = snprintf(payload, sizeof(payload),
+        "{%s"
+        ",\"uniq_id\":\"spa_%s_%s\""
+        ",\"avty_t\":\"" MQTT_PUB_WIFI_STATE "\""
+        ",\"pl_avail\":\"online\",\"pl_not_avail\":\"offline\""
+        ",\"dev\":{\"ids\":[\"intexspa_%s\"],\"name\":\"" HA_DEVICE_NAME "\""
+        ",\"mf\":\"" HA_DEVICE_MANUF "\",\"mdl\":\"" HA_DEVICE_MODEL "\""
+        ",\"sw\":\"" HA_DEVICE_SW "\",\"cu\":\"http://%s\"}}",
+        specificJson, _devId, objectId, _devId,
+        WiFi.localIP().toString().c_str());
+
+    if (n >= (int)sizeof(payload)) {
+        LOG_PRINTF("[MQTT] discovery %s tronquee (%d o) - ignoree\n", objectId, n);
+        return;
+    }
+    if (!_mqtt.publish(topic, payload, true)) {
+        LOG_PRINTF("[MQTT] discovery %s REJETEE (%d o, buffer %d)\n",
+                   objectId, n, MQTT_BUFFER_SIZE);
+    }
+}
+
+void MqttManager::publishDiscovery() {
+    LOG_PRINTF("[MQTT] Auto-decouverte HA (equipement %s)\n", _devId);
+
+    publishEntity("switch", "power",
+        "\"name\":\"Alimentation\",\"ic\":\"mdi:power\""
+        ",\"stat_t\":\"" MQTT_PUB_POWER "\",\"cmd_t\":\"" MQTT_SUB_CMD_POWER "\""
+        ",\"pl_on\":\"on\",\"pl_off\":\"off\"");
+
+    publishEntity("switch", "filter",
+        "\"name\":\"Filtration\",\"ic\":\"mdi:pump\""
+        ",\"stat_t\":\"" MQTT_PUB_FILTER "\",\"cmd_t\":\"" MQTT_SUB_CMD_FILTER "\""
+        ",\"pl_on\":\"on\",\"pl_off\":\"off\"");
+
+    publishEntity("switch", "bubble",
+        "\"name\":\"Bulles\",\"ic\":\"mdi:chart-bubble\""
+        ",\"stat_t\":\"" MQTT_PUB_BUBBLE "\",\"cmd_t\":\"" MQTT_SUB_CMD_BUBBLE "\""
+        ",\"pl_on\":\"on\",\"pl_off\":\"off\"");
+
+    // Interrupteur sur le topic on/off strict : le topic "heater"
+    // (on/standby/off) est exposé à part en diagnostic.
+    publishEntity("switch", "heater",
+        "\"name\":\"Chauffe\",\"ic\":\"mdi:thermometer-water\""
+        ",\"stat_t\":\"" MQTT_PUB_HEATER_ON "\",\"cmd_t\":\"" MQTT_SUB_CMD_HEATER "\""
+        ",\"pl_on\":\"on\",\"pl_off\":\"off\"");
+
+    publishEntity("number", "tempset",
+        "\"name\":\"Consigne\",\"ic\":\"mdi:thermometer-chevron-up\""
+        ",\"stat_t\":\"" MQTT_PUB_TEMP_SET "\",\"cmd_t\":\"" MQTT_SUB_CMD_TEMP "\""
+        ",\"min\":20,\"max\":40,\"step\":1,\"unit_of_meas\":\"\\u00b0C\""
+        ",\"dev_cla\":\"temperature\",\"mode\":\"box\"");
+
+    publishEntity("sensor", "tempact",
+        "\"name\":\"Temperature eau\""
+        ",\"stat_t\":\"" MQTT_PUB_TEMP_ACT "\""
+        ",\"unit_of_meas\":\"\\u00b0C\",\"dev_cla\":\"temperature\""
+        ",\"stat_cla\":\"measurement\"");
+
+    publishEntity("sensor", "heatmode",
+        "\"name\":\"Mode chauffe\",\"ic\":\"mdi:radiator\""
+        ",\"stat_t\":\"" MQTT_PUB_HEATER "\",\"ent_cat\":\"diagnostic\"");
+
+    publishEntity("sensor", "error",
+        "\"name\":\"Erreur\",\"ic\":\"mdi:alert-circle\""
+        ",\"stat_t\":\"" MQTT_PUB_ERROR "\",\"ent_cat\":\"diagnostic\"");
+
+    publishEntity("sensor", "rssi",
+        "\"name\":\"WiFi RSSI\""
+        ",\"stat_t\":\"" MQTT_PUB_WIFI_RSSI "\""
+        ",\"unit_of_meas\":\"dBm\",\"dev_cla\":\"signal_strength\""
+        ",\"stat_cla\":\"measurement\",\"ent_cat\":\"diagnostic\"");
+}
+
 void MqttManager::onMessage(char* topic, byte* payload, unsigned int len) {
     char msg[32] = {0};
     if (len >= sizeof(msg)) len = sizeof(msg) - 1;
@@ -72,7 +163,9 @@ void MqttManager::onMessage(char* topic, byte* payload, unsigned int len) {
     else if (strcmp(topic, MQTT_SUB_CMD_FILTER) == 0)
         spa.cmdFilter(strcmp(msg, "on") == 0);
     else if (strcmp(topic, MQTT_SUB_CMD_HEATER) == 0)
-        spa.cmdHeater(strcmp(msg, "on") == 0);
+        // "standby" est un état rapporté, pas une commande : le spa n'a
+        // qu'un bouton chauffe. Tout ce qui n'est pas "off" allume.
+        spa.cmdHeater(strcmp(msg, "off") != 0);
     else if (strcmp(topic, MQTT_SUB_CMD_BUBBLE) == 0)
         spa.cmdBubble(strcmp(msg, "on") == 0);
     else if (strcmp(topic, MQTT_SUB_CMD_TEMP) == 0)
@@ -89,14 +182,22 @@ void MqttManager::publishState(const SpaState& s) {
     const char* heaterStr = s.heater
         ? (s.heatReached ? "standby" : "on")
         : "off";
-    _mqtt.publish(MQTT_PUB_HEATER, heaterStr, true);
+    _mqtt.publish(MQTT_PUB_HEATER,    heaterStr, true);
+    _mqtt.publish(MQTT_PUB_HEATER_ON, s.heater ? "on" : "off", true);
 
     char buf[8];
-    snprintf(buf, sizeof(buf), "%d", s.tempActual);
-    _mqtt.publish(MQTT_PUB_TEMP_ACT, buf, true);
+    // Ne rien publier tant que la valeur n'a pas été réellement lue :
+    // mieux vaut une entité vide qu'un 0 pris pour une mesure.
+    if (s.valid) {
+        snprintf(buf, sizeof(buf), "%d", s.tempActual);
+        _mqtt.publish(MQTT_PUB_TEMP_ACT, buf, true);
+    }
+    if (s.tempSetValid) {
+        snprintf(buf, sizeof(buf), "%d", s.tempSet);
+        _mqtt.publish(MQTT_PUB_TEMP_SET, buf, true);
+    }
 
-    snprintf(buf, sizeof(buf), "%d", s.tempSet);
-    _mqtt.publish(MQTT_PUB_TEMP_SET, buf, true);
+    _mqtt.publish(MQTT_PUB_ERROR, s.error[0] ? s.error : "ok", true);
 
     snprintf(buf, sizeof(buf), "%d", WiFi.RSSI());
     _mqtt.publish(MQTT_PUB_WIFI_RSSI, buf, false);

@@ -19,23 +19,42 @@
 #define MQTT_PASSWORD    ""
 #define MQTT_CLIENT_ID   "intex-spa-esp32"
 
+// ── Auto-découverte Home Assistant ──────────────────────────────────
+// L'ESP32 publie lui-même sa configuration : HA crée l'équipement et
+// toutes ses entités, sans rien coller dans configuration.yaml.
+// (home_assistant.yaml reste fourni pour une déclaration manuelle.)
+#define HA_DISCOVERY_PREFIX   "homeassistant"
+#define HA_DEVICE_NAME        "Spa Intex"
+#define HA_DEVICE_MANUF       "Intex"
+#define HA_DEVICE_MODEL       "PureSpa (panneau 16 bits)"
+#define HA_DEVICE_SW          "1.0"
+// PubSubClient plafonne à 256 o par défaut : trop peu pour une charge
+// utile de découverte, qui serait rejetée sans le moindre message.
+#define MQTT_BUFFER_SIZE      1024
+
+// Racine de tous les topics. Un seul endroit à changer.
+#define MQTT_BASE             "spa"
+
 // Topics publiés (état)
-#define MQTT_PUB_POWER        "pool/power"
-#define MQTT_PUB_FILTER       "pool/filter"
-#define MQTT_PUB_HEATER       "pool/heater"
-#define MQTT_PUB_BUBBLE       "pool/bubble"
-#define MQTT_PUB_TEMP_ACT     "pool/water/tempAct"
-#define MQTT_PUB_TEMP_SET     "pool/water/tempSet"
-#define MQTT_PUB_ERROR        "pool/error"
-#define MQTT_PUB_WIFI_STATE   "wifi/state"
-#define MQTT_PUB_WIFI_RSSI    "wifi/rssi"
+#define MQTT_PUB_POWER        MQTT_BASE "/power"
+#define MQTT_PUB_FILTER       MQTT_BASE "/filter"
+#define MQTT_PUB_HEATER       MQTT_BASE "/heater"
+// Chauffe en on/off strict, pour l'interrupteur HA : le topic ci-dessus
+// vaut on/standby/off et ne peut pas piloter un switch.
+#define MQTT_PUB_HEATER_ON    MQTT_BASE "/heaterOn"
+#define MQTT_PUB_BUBBLE       MQTT_BASE "/bubble"
+#define MQTT_PUB_TEMP_ACT     MQTT_BASE "/water/tempAct"
+#define MQTT_PUB_TEMP_SET     MQTT_BASE "/water/tempSet"
+#define MQTT_PUB_ERROR        MQTT_BASE "/error"
+#define MQTT_PUB_WIFI_STATE   MQTT_BASE "/wifi/state"
+#define MQTT_PUB_WIFI_RSSI    MQTT_BASE "/wifi/rssi"
 
 // Topics souscrits (commandes)
-#define MQTT_SUB_CMD_POWER    "pool/command/power"
-#define MQTT_SUB_CMD_FILTER   "pool/command/filter"
-#define MQTT_SUB_CMD_HEATER   "pool/command/heater"
-#define MQTT_SUB_CMD_BUBBLE   "pool/command/bubble"
-#define MQTT_SUB_CMD_TEMP     "pool/command/water/tempSet"
+#define MQTT_SUB_CMD_POWER    MQTT_BASE "/command/power"
+#define MQTT_SUB_CMD_FILTER   MQTT_BASE "/command/filter"
+#define MQTT_SUB_CMD_HEATER   MQTT_BASE "/command/heater"
+#define MQTT_SUB_CMD_BUBBLE   MQTT_BASE "/command/bubble"
+#define MQTT_SUB_CMD_TEMP     MQTT_BASE "/command/water/tempSet"
 
 // ============================================================
 //  PINOUT ESP32
