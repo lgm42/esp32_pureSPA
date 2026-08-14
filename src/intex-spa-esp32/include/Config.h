@@ -184,6 +184,10 @@
 #define MQTT_RECONNECT_INTERVAL_MS   5000
 #define MQTT_PUBLISH_INTERVAL_MS     10000
 
+// Battement d'état sur telnet en production (les changements d'état sont
+// tracés en plus, à l'instant où ils surviennent).
+#define SPA_HEARTBEAT_MS             10000
+
 // ============================================================
 //  MODE DEBUG / CALIBRATION
 //
@@ -206,7 +210,7 @@
 //       ci-dessous et utiliser un câble USB pour le serial à la place.
 // ============================================================
 
-#define SPA_DEBUG_CALIBRATION        // Commenter pour build production
+//#define SPA_DEBUG_CALIBRATION      // Decommenter pour le sniffer de calibration
 
 #ifdef SPA_DEBUG_CALIBRATION
   #define SPA_DEBUG_SUMMARY_MS    5000   // Résumé toutes les 5s

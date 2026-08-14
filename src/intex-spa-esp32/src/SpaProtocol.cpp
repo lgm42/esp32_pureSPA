@@ -514,18 +514,23 @@ void SpaProtocol::loop() {
 #ifdef SPA_DEBUG_CALIBRATION
     SpaDebug::instance().tick();
 #else
-    // Dump périodique (1s) pour visibilité distante via telnet
+    // Battement périodique pour la visibilité distante (telnet). Espacé :
+    // les changements d'état sont déjà tracés par le callback, inutile
+    // de noyer la console.
     uint32_t nowMs = millis();
-    if (nowMs - _lastDumpMs >= 1000) {
+    if (nowMs - _lastDumpMs >= SPA_HEARTBEAT_MS) {
         _lastDumpMs = nowMs;
-        LOG_PRINTF("[SPA] rx=%lu raw=0x%04X valid=%d pwr=%d flt=%d heat=%d bbl=%d T=%d/%d\n",
-                   (unsigned long)_frameRxCount,
-                   _lastRawSeen,
-                   _state.valid ? 1 : 0,
-                   _state.power, _state.filter, _state.heater, _state.bubble,
-                   _state.tempActual, _state.tempSet);
         if (_frameRxCount == 0) {
             LOG_PRINTLN("[SPA] WARN: aucune trame recue depuis le boot (ISR ?)");
+        } else {
+            LOG_PRINTF("[SPA] rx=%lu pwr=%d flt=%d heat=%d(atteint=%d) bbl=%d eau=%d%s consigne=%d%s ovr=%lu realign=%lu%s%s\n",
+                       (unsigned long)_frameRxCount,
+                       _state.power, _state.filter, _state.heater,
+                       _state.heatReached, _state.bubble,
+                       _state.tempActual, _state.valid ? "C" : "C?",
+                       _state.tempSet, _state.tempSetValid ? "C" : "C?",
+                       (unsigned long)_overruns, (unsigned long)_realigns,
+                       _state.error[0] ? " ERR=" : "", _state.error);
         }
     }
 #endif

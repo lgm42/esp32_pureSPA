@@ -151,8 +151,9 @@ void setup() {
 #ifndef SPA_DEBUG_CALIBRATION
     spa.onStateChanged([](const SpaState& s) {
         MqttManager::instance().publishState(s);
-        LOG_PRINTF("[SPA] State: pwr=%d flt=%d heat=%d bbl=%d T=%d C\n",
-                   s.power, s.filter, s.heater, s.bubble, s.tempActual);
+        LOG_PRINTF("[SPA] State: pwr=%d flt=%d heat=%d(atteint=%d) bbl=%d eau=%d C consigne=%d%s\n",
+                   s.power, s.filter, s.heater, s.heatReached, s.bubble,
+                   s.tempActual, s.tempSet, s.tempSetValid ? " C" : " C?");
     });
 
     MqttManager::instance().begin();
