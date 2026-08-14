@@ -94,6 +94,28 @@ private:
     uint32_t _pressMs         = 0;
     int      _dispBeforePress = -1;
 
+    // Dernier bip entendu (bit noBeep effacé dans une trame LED). Signale
+    // un appui bouton QUEL QU'EN SOIT L'AUTEUR — c'est le seul moyen de
+    // savoir que l'utilisateur a touché le panneau.
+    uint32_t _lastBeepMs = 0;
+    bool     _beepSeen   = false;
+    bool     displaySuspect() const;
+
+    // ── Sonde de consigne au démarrage ───────────────────────────────
+    // Home Assistant envoie une consigne numérique : il faut connaître
+    // la valeur courante du spa avant de pouvoir converger. On ne peut
+    // pas savoir si le premier appui révèle la consigne ou l'incrémente
+    // aussi (l'afficheur donne le même résultat). D'où une séquence
+    // NEUTRE dans les deux cas : "+", attente du retour de l'afficheur
+    // à la température de l'eau, puis "-". La valeur lue au second appui
+    // est la consigne, et le spa est laissé dans l'état trouvé.
+    uint8_t  _probeStep     = 0;
+    bool     _probeDone     = false;
+    uint8_t  _probeTries    = 0;
+    uint32_t _probeRevertMs = 0;
+    void     probeSetpoint();
+    void     beginSetpointRead();   // arme la lecture qui suit un appui
+
     static volatile uint16_t _shiftReg;
     static volatile uint8_t  _bitCount;
 

@@ -105,6 +105,20 @@
 #define SPA_SETPOINT_SETTLE_MS   400
 #define SPA_SETPOINT_WINDOW_MS  2500
 
+// Après un BIP (bit noBeep effacé = un bouton vient d'être pressé, par
+// nous OU par l'utilisateur au panneau), l'afficheur peut montrer la
+// consigne au lieu de la température de l'eau. Pendant ce délai on
+// s'interdit donc de mettre à jour la température de l'eau : sans ça,
+// régler la consigne au panneau fait sauter la température lue.
+#define SPA_BEEP_DISPLAY_MS     4000
+
+// Sonde de consigne au démarrage (Home Assistant envoie une consigne
+// numérique : il faut connaître la valeur courante avant de converger).
+// Délai laissé à l'afficheur pour revenir à la température de l'eau
+// entre les deux appuis de la sonde — doit dépasser SPA_BEEP_DISPLAY_MS.
+#define SPA_PROBE_REVERT_MS     6000
+#define SPA_PROBE_MAX_TRIES     3
+
 // ============================================================
 //  CONSTANTES PROTOCOLE — espace CANONIQUE (= trame inversée)
 //

@@ -275,8 +275,14 @@ void SpaProtocol::applyDigitFrame(uint16_t f) {
                  (_disp[1] - '0') * 10  +
                  (_disp[2] - '0');
 
-    // Hors séquence de réglage : l'afficheur montre la température de l'eau.
+    // Hors séquence de réglage : l'afficheur montre la température de
+    // l'eau — sauf juste après un bip, où il peut montrer la consigne
+    // réglée depuis le panneau. Dans le doute on ne touche à rien : la
+    // température de l'eau bouge lentement, quelques secondes sans mise
+    // à jour ne coûtent rien, alors qu'une fausse valeur se propage
+    // jusqu'à MQTT.
     if (!_awaitSetpoint) {
+        if (displaySuspect()) return;
         _state.tempActual = _dispValue;
         _state.valid      = true;
         return;
@@ -297,12 +303,87 @@ void SpaProtocol::applyDigitFrame(uint16_t f) {
     _awaitSetpoint      = false;
 }
 
+bool SpaProtocol::displaySuspect() const {
+    return _beepSeen && (millis() - _lastBeepMs) < SPA_BEEP_DISPLAY_MS;
+}
+
 // ── Simulation bouton ─────────────────────────────────────────────────────────
 //  On attend que la mainboard envoie le mot de scan correspondant au bouton,
 //  puis on tire DATA bas pendant SPA_BTN_PULSE_US µs.
 //  On répète jusqu'à confirmation (max SPA_BTN_REPEAT_MAX cycles).
 void SpaProtocol::markCommandSent() {
     _lastCmdMs = millis();
+}
+
+// Arme la lecture de consigne qui suivra l'appui qu'on s'apprête à faire.
+void SpaProtocol::beginSetpointRead() {
+    _dispBeforePress = _dispValue;   // toute valeur différente sera la consigne
+    _awaitSetpoint   = true;
+    _pressMs         = millis();
+    markCommandSent();
+}
+
+// ── Sonde de consigne au démarrage ───────────────────────────────────────────
+// Séquence neutre : "+", retour de l'afficheur, "-". Voir SpaProtocol.h.
+// Limite connue : si la consigne est déjà au maximum, le "+" ne monte pas
+// et la sonde laisse le spa un cran plus bas.
+void SpaProtocol::probeSetpoint() {
+    if (_probeDone) return;
+    if (!_state.valid) return;            // attendre une première lecture stable
+
+    uint32_t now = millis();
+
+    switch (_probeStep) {
+    case 0:
+        if (_state.tempSetValid) { _probeDone = true; return; }  // déjà connue
+        if (now - _lastCmdMs < SPA_CMD_COOLDOWN_MS) return;
+        beginSetpointRead();
+        armButton(SPA_BTN_WORD_TEMP_UP);
+        _probeStep = 1;
+        LOG_PRINTLN("[SPA] sonde consigne 1/2 (+)");
+        return;
+
+    case 1:
+        if (_awaitSetpoint) {
+            if (now - _pressMs <= SPA_SETPOINT_WINDOW_MS) return;
+            _awaitSetpoint = false;
+            if (++_probeTries >= SPA_PROBE_MAX_TRIES) {
+                _probeDone = true;
+                LOG_PRINTLN("[SPA] sonde consigne abandonnee (aucune lecture)");
+            } else {
+                _probeStep = 0;   // nouvelle tentative
+            }
+            return;
+        }
+        // Valeur intermédiaire : pas encore la consigne d'origine.
+        _state.tempSetValid = false;
+        _probeRevertMs      = now;
+        _probeStep          = 2;
+        return;
+
+    case 2:
+        // Laisser l'afficheur revenir à la température de l'eau, sinon le
+        // second appui serait interprété comme la suite du premier.
+        if (now - _probeRevertMs < SPA_PROBE_REVERT_MS) return;
+        beginSetpointRead();
+        armButton(SPA_BTN_WORD_TEMP_DOWN);
+        _probeStep = 3;
+        LOG_PRINTLN("[SPA] sonde consigne 2/2 (-)");
+        return;
+
+    case 3:
+        if (_awaitSetpoint) {
+            if (now - _pressMs <= SPA_SETPOINT_WINDOW_MS) return;
+            _awaitSetpoint = false;
+            _probeDone     = true;
+            LOG_PRINTLN("[SPA] sonde consigne : second appui illisible");
+            return;
+        }
+        _probeDone = true;
+        LOG_PRINTF("[SPA] consigne du spa = %d C (sonde neutre, spa inchange)\n",
+                   _state.tempSet);
+        return;
+    }
 }
 
 // ── Superviseur : rapproche l'état lu de l'état voulu ─────────────────────────
@@ -320,9 +401,13 @@ void SpaProtocol::supervise() {
     }
 
     // Ici toutes les bascules sont satisfaites : reste la consigne.
-    // stepTemp() gère son propre rythme ET le délai d'attente de lecture,
-    // il doit donc être appelé à chaque tour.
-    stepTemp();
+    // Ces deux fonctions gèrent leur propre rythme ET leur délai
+    // d'attente de lecture, elles doivent être appelées à chaque tour.
+    if (_targetTemp >= 0) {
+        stepTemp();
+    } else {
+        probeSetpoint();   // ne fait rien une fois la consigne connue
+    }
 }
 
 // Retourne true si un appui vient d'être armé (→ on rend la main).
@@ -400,12 +485,9 @@ void SpaProtocol::stepTemp() {
     //    rattrapé par la convergence.
     bool up = !_state.tempSetValid || (_state.tempSet < _targetTemp);
 
-    _dispBeforePress = _dispValue;   // référence : tout sauf ça sera la consigne
-    _awaitSetpoint   = true;
-    _pressMs         = millis();
+    beginSetpointRead();
     _tempTries++;
     armButton(up ? SPA_BTN_WORD_TEMP_UP : SPA_BTN_WORD_TEMP_DOWN);
-    markCommandSent();
 
     if (_state.tempSetValid) {
         LOG_PRINTF("[SPA] consigne %d -> %d C (%s, essai %u)\n",
@@ -474,6 +556,14 @@ void SpaProtocol::handleFrame(uint16_t frame) {
         applyDigitFrame(frame);
     } else if (frame & SPA_LED_FRAME_BIT) {
         // --- Décodage LED ---
+        // Bit noBeep effacé = le panneau bipe = un bouton vient d'être
+        // pressé (par nous ou par l'utilisateur). L'afficheur va
+        // probablement basculer sur la consigne.
+        if (!(frame & SPA_LED_NO_BEEP)) {
+            _lastBeepMs = millis();
+            _beepSeen   = true;
+        }
+
         bool heatOn   = (frame & SPA_LED_HEATER_ON)   != 0;
         bool heatStby = (frame & SPA_LED_HEATER_STBY) != 0;
         _state.power       = (frame & SPA_LED_POWER_MASK)  != 0;
@@ -486,11 +576,13 @@ void SpaProtocol::handleFrame(uint16_t frame) {
 
     // --- Callback si changement ---
     bool changed =
-        _state.power       != _prevState.power   ||
-        _state.filter      != _prevState.filter  ||
-        _state.heater      != _prevState.heater  ||
-        _state.bubble      != _prevState.bubble  ||
-        _state.tempActual  != _prevState.tempActual;
+        _state.power       != _prevState.power       ||
+        _state.filter      != _prevState.filter      ||
+        _state.heater      != _prevState.heater      ||
+        _state.heatReached != _prevState.heatReached ||
+        _state.bubble      != _prevState.bubble      ||
+        _state.tempActual  != _prevState.tempActual  ||
+        _state.tempSet     != _prevState.tempSet;
 
     if (changed && _onStateChanged) {
         _onStateChanged(_state);
