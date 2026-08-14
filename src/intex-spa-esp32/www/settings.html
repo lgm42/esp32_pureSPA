@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intex Spa — Réglages</title>
+  <link rel="stylesheet" href="css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="bg-dark text-light">
+
+<div class="container py-4" style="max-width:520px">
+
+  <div class="d-flex align-items-center mb-4">
+    <a href="/" class="btn btn-outline-light btn-sm me-2">←</a>
+    <h1 class="h4 mb-0">Réglages</h1>
+  </div>
+
+  <!-- MQTT -->
+  <div class="card bg-secondary bg-opacity-25 border-secondary mb-3">
+    <div class="card-body">
+      <h2 class="h5">MQTT</h2>
+      <p class="text-secondary small mb-3">
+        Broker pour Home Assistant ou autre. La config est sauvegardée en NVS.
+      </p>
+
+      <form id="mqtt-form">
+        <div class="mb-2">
+          <label class="form-label small">Serveur</label>
+          <input type="text" class="form-control bg-dark text-light border-secondary"
+                 id="m-server" required maxlength="63"
+                 placeholder="homeassistant.local">
+        </div>
+
+        <div class="row g-2 mb-2">
+          <div class="col-4">
+            <label class="form-label small">Port</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary"
+                   id="m-port" required min="1" max="65535" value="1883">
+          </div>
+          <div class="col-8">
+            <label class="form-label small">Client ID</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary"
+                   id="m-client" maxlength="31">
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small">Utilisateur</label>
+          <input type="text" class="form-control bg-dark text-light border-secondary"
+                 id="m-user" maxlength="31" autocomplete="off">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small">
+            Mot de passe
+            <span id="m-pass-hint" class="text-secondary"></span>
+          </label>
+          <input type="password" class="form-control bg-dark text-light border-secondary"
+                 id="m-pass" maxlength="31" autocomplete="new-password"
+                 placeholder="(inchangé si vide)">
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-fill">Enregistrer</button>
+          <button type="button" id="mqtt-reload" class="btn btn-outline-light">↻</button>
+        </div>
+        <div id="mqtt-msg" class="small mt-2"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- WiFi reset -->
+  <div class="card bg-secondary bg-opacity-25 border-secondary mb-3">
+    <div class="card-body">
+      <h2 class="h5">WiFi</h2>
+      <p class="text-secondary small mb-3">
+        Efface les identifiants WiFi enregistrés et redémarre en mode point
+        d'accès <code>intex-spa-setup</code> pour reconfigurer.
+      </p>
+      <button id="wifi-reset" class="btn btn-outline-danger">Oublier le WiFi & redémarrer</button>
+      <div id="wifi-msg" class="small mt-2"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="js/settings.js"></script>
+</body>
+</html>

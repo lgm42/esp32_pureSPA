@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intex Spa</title>
+  <link rel="stylesheet" href="css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="bg-dark text-light">
+
+<div class="container py-4" style="max-width:480px">
+
+  <!-- Header -->
+  <div class="d-flex align-items-center mb-4">
+    <span class="fs-2 me-2">🌊</span>
+    <div>
+      <h1 class="h4 mb-0">Intex Spa</h1>
+      <small id="conn-status" class="text-secondary">Connexion…</small>
+    </div>
+    <div class="ms-auto text-end">
+      <div id="temp-actual" class="display-5 fw-bold text-info">--°</div>
+      <small class="text-secondary">Température eau</small>
+    </div>
+  </div>
+
+  <!-- Alerte erreur spa -->
+  <div id="spa-error" class="alert alert-danger py-2 d-none" role="alert"></div>
+
+  <!-- Carte consigne température -->
+  <div class="card bg-secondary bg-opacity-25 border-secondary mb-3">
+    <div class="card-body">
+      <label class="form-label text-secondary mb-1">Consigne température</label>
+      <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-outline-light btn-lg px-3" id="btn-temp-down">−</button>
+        <div class="text-center flex-fill">
+          <span id="temp-set" class="display-6 fw-bold">--</span>
+          <span class="fs-5">°C</span>
+        </div>
+        <button class="btn btn-outline-light btn-lg px-3" id="btn-temp-up">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boutons principal -->
+  <div class="row g-3 mb-3">
+    <div class="col-6">
+      <button id="btn-power" class="btn btn-outline-danger w-100 py-3 spa-btn" data-cmd="power">
+        <div class="fs-3">⏻</div>
+        <div>Alimentation</div>
+      </button>
+    </div>
+    <div class="col-6">
+      <button id="btn-filter" class="btn btn-outline-info w-100 py-3 spa-btn" data-cmd="filter">
+        <div class="fs-3">🔄</div>
+        <div>Filtration</div>
+      </button>
+    </div>
+    <div class="col-6">
+      <button id="btn-heater" class="btn btn-outline-warning w-100 py-3 spa-btn" data-cmd="heater">
+        <div class="fs-3">🔥</div>
+        <div>Chauffe</div>
+        <small id="heat-reached" class="d-none text-success">● Atteinte</small>
+      </button>
+    </div>
+    <div class="col-6">
+      <button id="btn-bubble" class="btn btn-outline-primary w-100 py-3 spa-btn" data-cmd="bubble">
+        <div class="fs-3">💨</div>
+        <div>Bulles</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Pied de page infos -->
+  <div class="text-center text-secondary small mt-4">
+    <span id="rssi-val"></span>
+    <div class="mt-2">
+      <a href="/settings.html" class="text-secondary">⚙ Réglages</a>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

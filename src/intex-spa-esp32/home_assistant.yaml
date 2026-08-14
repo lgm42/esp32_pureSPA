@@ -1,0 +1,88 @@
+# ============================================================
+#  Home Assistant — Intex Spa ESP32
+#  Coller dans configuration.yaml (ou inclure via !include)
+#  Compatible avec les topics du projet jnsbyr/esp8266-intexsbh20
+# ============================================================
+
+mqtt:
+  # --- Switches ---
+  switch:
+    - unique_id: spa_power
+      name: "Spa Alimentation"
+      icon: mdi:power
+      state_topic:   "pool/power"
+      command_topic: "pool/command/power"
+      payload_on:  "on"
+      payload_off: "off"
+      retain: true
+
+    - unique_id: spa_filter
+      name: "Spa Filtration"
+      icon: mdi:pump
+      state_topic:   "pool/filter"
+      command_topic: "pool/command/filter"
+      payload_on:  "on"
+      payload_off: "off"
+      retain: true
+
+    - unique_id: spa_bubble
+      name: "Spa Bulles"
+      icon: mdi:chart-bubble
+      state_topic:   "pool/bubble"
+      command_topic: "pool/command/bubble"
+      payload_on:  "on"
+      payload_off: "off"
+      retain: true
+
+  # --- Chauffe (3 états : on / standby / off) ---
+  select:
+    - unique_id: spa_heater
+      name: "Spa Chauffe"
+      icon: mdi:thermometer-water
+      state_topic:   "pool/heater"
+      command_topic: "pool/command/heater"
+      options:
+        - "on"
+        - "standby"
+        - "off"
+
+  # --- Température consigne ---
+  number:
+    - unique_id: spa_temp_set
+      name: "Spa Consigne température"
+      icon: mdi:thermometer-chevron-up
+      state_topic:   "pool/water/tempSet"
+      command_topic: "pool/command/water/tempSet"
+      min: 20
+      max: 40
+      step: 1
+      unit_of_measurement: "°C"
+      retain: true
+
+  # --- Capteurs lecture seule ---
+  sensor:
+    - unique_id: spa_temp_actual
+      name: "Spa Température eau"
+      icon: mdi:thermometer
+      state_topic: "pool/water/tempAct"
+      unit_of_measurement: "°C"
+      device_class: temperature
+      state_class: measurement
+
+    - unique_id: spa_error
+      name: "Spa Erreur"
+      icon: mdi:alert-circle
+      state_topic: "pool/error"
+
+    - unique_id: spa_wifi_rssi
+      name: "Spa WiFi RSSI"
+      icon: mdi:wifi
+      state_topic: "wifi/rssi"
+      unit_of_measurement: "dBm"
+      device_class: signal_strength
+      state_class: measurement
+
+    - unique_id: spa_wifi_state
+      name: "Spa WiFi état"
+      icon: mdi:lan-connect
+      state_topic: "wifi/state"

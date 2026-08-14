@@ -1,0 +1,24 @@
+/* Intex Spa — styles custom */
+body { font-family: system-ui, sans-serif; }
+
+.spa-btn {
+  transition: all .15s ease;
+  border-width: 2px;
+}
+.spa-btn.active {
+  filter: brightness(1.25);
+  box-shadow: 0 0 12px currentColor;
+}
+.spa-btn:disabled {
+  opacity: .4;
+}
+
+#temp-actual { line-height: 1; }
+
+/* Bouton température */
+#btn-temp-down, #btn-temp-up {
+  width: 52px;
+  height: 52px;
+  font-size: 1.5rem;
+  line-height: 1;
+}
